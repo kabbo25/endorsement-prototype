@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Endorsement Flow — Interactive Prototype (THROWAWAY)
 
-## Getting Started
+A client-demo prototype of the EARN **beneficiary endorsement / approval chain**, consolidating the
+three standalone HTML demos (bundle-build, bundle-edit, cg-review) plus the full approval workflow
+into one Next.js app. Every decided domain rule is wired into an in-memory client store — **no API
+routes, no database**. State resets on page refresh (acceptable for a demo).
 
-First, run the development server:
+> [!warning] THROWAWAY
+> This is a disposable design artifact, not production code. Every product/UX decision it encodes —
+> bundle semantics, segments, AND filters, photocopy-at-submit, permanent bans, return-with-direct-resume,
+> ban-all safeguards, display-only size — is documented in **[`../endorsement-flow.md`](../endorsement-flow.md)**
+> (the grill-session decision log). Read that for the *why* behind anything here.
+
+## Run
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+pnpm dev          # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Other scripts: `pnpm build` (production build + type check), `pnpm lint`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## The chain
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+Service Provider → CG Committee → UCC → MIS → MNT Wing → PMU → Potential Beneficiaries
+```
 
-## Learn More
+- **Service Provider** composes a bundle (filter → stage → add segment → submit). Only CG can add after submit.
+- **CG Committee** is the first reviewer: reject (permanent ban), add-more (via the photocopied tags), forward.
+- **UCC / MIS / MNT** wings: reject, forward to next stage, or return-to-CG with a written request
+  (a fulfilled return resumes **directly** at the requesting wing).
+- **PMU** is terminal: reject, or final-approve → remaining members become **Potential Beneficiaries**.
 
-To learn more about Next.js, take a look at the following resources:
+## Route map
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Route | Role | What it does |
+|---|---|---|
+| `/` | — | Role picker (landing) |
+| `/sp` | Service Provider | Bundle list (all statuses); create new draft |
+| `/sp/[id]` | Service Provider | Build / edit screen: AND filters, status-aware grid, segment tray, stale/tag-edit warn flow, submit (acknowledge modal), recall |
+| `/cg` | CG Committee | Inbox: submitted bundles + wing returns (request banner) |
+| `/cg/[id]` | CG Committee | Flat review (no tray): reject-selected, add-more (photocopy tags + manual), forward, whole-bundle reject, audit |
+| `/wing/[stage]` | UCC / MIS / MNT | `stage ∈ ucc\|mis\|mnt`. Inbox + review: reject-selected, forward, return-to-CG (`?bundle=<id>` opens review) |
+| `/pmu` | PMU | Inbox + final review: reject-selected, final approve (`?bundle=<id>` opens review) |
+| `/beneficiaries` | — | Flat Potential Beneficiary list (search, print-style header) |
+| `/admin/tags` | Admin | Tag rules + "simulate edit অন্ধ rule" → drafts warn, submitted bundles unaffected (photocopy) |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The top `RoleNav` (and the `/` role picker) link every route.
 
-## Deploy on Vercel
+## How it's built
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **State** — `lib/store.tsx` (React context + `useReducer`). All actions and domain rules live here.
+  `lib/types.ts` (domain types), `lib/data.ts` (seeded people + tag vocabulary), `lib/seed.ts` (seed bundles),
+  `lib/theme.ts` (gov green/yellow palette).
+- **Components** — `components/` holds the shared UI (`ReviewList`, `PeopleTable`, `MultiSelect`, `SegmentTray`,
+  `RejectModal`, `Modal`, `AuditDrawer`, `SummaryPills`, `StatusChip`, `RoleNav`).
+- **Seed bundles** — Bundle 1 = Draft (SP flow), Bundle 2 = SubmittedToCG (CG flow), Bundle 3 = at MIS (wing/PMU flow).
+- UI text is **Bengali** throughout.
